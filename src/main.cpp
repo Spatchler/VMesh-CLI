@@ -358,34 +358,6 @@ int main(int argc, char** argv) {
   model.load(in);
   loadingModelTask->complete(true);
 
-  // Get smallest and largest positions in each axis of the models vertices
-  glm::vec3 smallest = glm::vec3(std::numeric_limits<float>::infinity());
-  glm::vec3 largest = glm::vec3(-std::numeric_limits<float>::infinity());
-  for (uint i = 0; i < model.getNumMeshes(); ++i) {
-    VMesh::Mesh& m = model.getMesh(i);
-    const std::vector<VMesh::Vertex>& meshVertices = m.getVertices();
-    const std::vector<uint>& meshIndices = m.getIndices();
-    for (uint j = 0; j < meshIndices.size(); ++j) {
-      glm::vec3 v = meshVertices[meshIndices[j]].pos;
-      smallest = glm::min(smallest, v);
-      largest = glm::max(largest, v);
-    }
-  }
-
-  // Create transformation matrix to fit model inside the grid
-  glm::mat4 m(1.0f);
-  if (scaleMode == "stretch")
-    m = glm::scale(m, glm::vec3(resolution-1, resolution-1, resolution-1) / (largest + (glm::vec3(0, 0, 0) - smallest)) );
-  else if (scaleMode == "proportional") {
-    glm::vec3 vec(glm::vec3(resolution-1, resolution-1, resolution-1) / (largest + (glm::vec3(0, 0, 0) - smallest)));
-    float v = std::min(vec.x, std::min(vec.y, vec.z));
-    m = glm::scale(m,  glm::vec3(v, v, v));
-  }
-  m = glm::translate(m, glm::vec3(0, 0, 0) - smallest);
-  
-  for (uint i = 0; i < model.getNumMeshes(); ++i)
-    model.getMesh(i).transformVertices(m);
-
   // Generate
   if (outputFormat == "vm8") {
     uint subdivisionSize = resolution >> subdivisionlevel;
@@ -399,6 +371,8 @@ int main(int argc, char** argv) {
     if (isTribox || isBinary) grid.mPalette.addColour({1,1,1});
     if (!isCreatePalette) grid.mPalette.readFromFile(palettePath);
     if (isVerbose) grid.setLogStream(&std::cout);
+    if (scaleMode == "stretch") grid.setScaleMode(VMesh::ScaleMode::stretch);
+    else if (scaleMode == "proportional") grid.setScaleMode(VMesh::ScaleMode::proportional);
     grid.setUseMatrixBarycentricCompute(isUseMatrixBarycentricComp);
 
     Palette nodePalette(isCreatePalette ? 255 : grid.mPalette.size()); 
@@ -488,6 +462,8 @@ int main(int argc, char** argv) {
   if (isVerbose) voxelGrid.setLogStream(&std::cout);
   if (isTribox || isBinary) voxelGrid.mPalette.addColour({1,1,1});
   if (!isCreatePalette) voxelGrid.mPalette.readFromFile(palettePath);
+  if (scaleMode == "stretch") voxelGrid.setScaleMode(VMesh::ScaleMode::stretch);
+  else if (scaleMode == "proportional") voxelGrid.setScaleMode(VMesh::ScaleMode::proportional);
   voxelGrid.setUseMatrixBarycentricCompute(isUseMatrixBarycentricComp);
 
   // Voxelize
