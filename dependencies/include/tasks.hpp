@@ -13,12 +13,10 @@
 
 using namespace rang;
 
-/* TODO:
- * migrate to new symbols:
- * ○ for waiting tasks
- * → for current tasks
- * ✓ for completed tasks
- * try ━─ for progress bars
+/* ○
+ * →
+ * ✓
+ * ━─
  */
 
 namespace Tasks {

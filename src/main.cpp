@@ -1,7 +1,6 @@
 #include "VMesh/model.hpp"
 #include "VMesh/voxelGrid.hpp"
-
-#include "octree.hpp"
+#include "VMesh/octree.hpp"
 
 #include <tasks.hpp>
 
@@ -97,8 +96,8 @@ void po::options_description::print(std::ostream& os, unsigned width) const {
 
 int main(int argc, char** argv) {
   uint resolution, subdivisionlevel;
-  bool isVerbose, isTribox, isBinary, isCreatePalette, isPrintMetadata, isUseMatrixBarycentricComp;
-  float addColourDistance2;
+  bool isVerbose, isTribox, isPrintMetadata;
+  VMesh::VoxelizationOptions voxelizationOptions;
   std::string in, out, outputFormat, palettePath, scaleMode, addColourDistanceStr;
 
   const std::string completedText {std::format("{}✓{} Complete", Tasks::getStyle(fg::green), Tasks::getStyle(fg::reset))};
@@ -115,12 +114,12 @@ int main(int argc, char** argv) {
     ("palette,p", po::value<std::string>(&palettePath), "specify path to an existing palette to use rather than create one")
     ("resolution,r", po::value<uint>(&resolution)->default_value(128), "set voxel grid resolution")
     ("subdivision-level,l", po::value<uint>(&subdivisionlevel)->default_value(0), "set depth to generate initial subtrees before combining for out of core generation")
-    ("binary,b", po::bool_switch(&isBinary), "generate binary voxel data instead of coloured voxel data")
+    ("binary,b", po::bool_switch(&voxelizationOptions.isBinary), "generate binary voxel data instead of coloured voxel data")
     ("scale-mode", po::value<std::string>(&scaleMode)->default_value("proportional"), "scaling mode (proportional, stretch, none)")
     ("colour-distance", po::value<std::string>(&addColourDistanceStr)->default_value("0.1"), "set the minimum euclidean distance between two normalized rgb colours that is required for a new colour to be added to the palette")
     ("metadata,m", po::bool_switch(&isPrintMetadata), "print file metadata")
     ("tribox", po::bool_switch(&isTribox), "use triangle box intersections instead of DDA voxelization, only supports binary data and slower")
-    ("matrixBarycentric", po::bool_switch(&isUseMatrixBarycentricComp), "use inverse matrix method for barycentric coordinate calculation instead of the default which uses Cramer's rule")
+    ("matrixBarycentric", po::bool_switch(&voxelizationOptions.isMatrixBarycentric), "use inverse matrix method for barycentric coordinate calculation instead of the default which uses Cramer's rule")
   ;
 
   po::options_description hiddenOptions("Hidden");
@@ -180,7 +179,7 @@ int main(int argc, char** argv) {
       metadata.print();
     }
     else if (str == "VMESH8") {
-      OctreeMetadata metadata;
+      VMesh::OctreeMetadata metadata;
       metadata.loadFromFile(fin);
       metadata.print();
     }
@@ -204,12 +203,12 @@ int main(int argc, char** argv) {
   }
 
   // Is create palette
-  isCreatePalette = !vm.count("palette");
+  voxelizationOptions.isCreatePalette = !vm.count("palette");
 
   // Colour distance
   try {
-    addColourDistance2 = boost::lexical_cast<float>(addColourDistanceStr);
-    addColourDistance2 *= addColourDistance2;
+    voxelizationOptions.addColourDistance2 = boost::lexical_cast<float>(addColourDistanceStr);
+    voxelizationOptions.addColourDistance2 *= voxelizationOptions.addColourDistance2;
   }
   catch (boost::bad_lexical_cast&) {
     std::println("Invalid colour distance, use -h for help");
@@ -221,6 +220,10 @@ int main(int argc, char** argv) {
     std::println("Invalid scale mode, use -h for help");
     return 1;
   }
+
+  if (scaleMode == "proportional") voxelizationOptions.scaleMode = VMesh::ScaleMode::proportional;
+  else if (scaleMode == "stretch") voxelizationOptions.scaleMode = VMesh::ScaleMode::stretch;
+  else if (scaleMode == "none") voxelizationOptions.scaleMode = VMesh::ScaleMode::none;
 
   // Temp
   if (outputFormat == "vm64") {
@@ -246,7 +249,7 @@ int main(int argc, char** argv) {
     return 1;
   }
 
-  isBinary = isBinary || isTribox;
+  voxelizationOptions.isBinary = voxelizationOptions.isBinary || isTribox;
 
   // ############
   // - Generate -
@@ -330,8 +333,8 @@ int main(int argc, char** argv) {
     std::shared_ptr<Tasks::ProgressBarTask> octreeTask {std::make_shared<Tasks::ProgressBarTask>("Generating SVO", &completedCount, total, 30, 7)};
     taskList.addTask(octreeTask);
     octreeTask->begin();
-    Palette nodePalette(voxelGrid.mPalette.size());
-    Octree svo(voxelGrid, &nodePalette, &completedCount);
+    VMesh::OctreeNodePalette nodePalette(voxelGrid.mPalette.size());
+    VMesh::Octree svo(voxelGrid, &nodePalette, &completedCount);
     octreeTask->complete(true);
 
     std::vector<std::array<uint32_t, 8>> indices;
@@ -370,12 +373,9 @@ int main(int argc, char** argv) {
     std::chrono::duration<double> totalVoxelizationTime, totalOctreeGenerationTime, temp;
 
     VMesh::VoxelGrid grid(subdivisionSize);
-    if (isTribox || isBinary) grid.mPalette.addColour({1,1,1});
-    if (!isCreatePalette) grid.mPalette.readFromFile(palettePath);
+    if (isTribox || voxelizationOptions.isBinary) grid.mPalette.addColour({1,1,1});
+    if (!voxelizationOptions.isCreatePalette) grid.mPalette.readFromFile(palettePath);
     if (isVerbose) grid.setLogStream(&std::cout);
-    if (scaleMode == "stretch") grid.setScaleMode(VMesh::ScaleMode::stretch);
-    else if (scaleMode == "proportional") grid.setScaleMode(VMesh::ScaleMode::proportional);
-    grid.setUseMatrixBarycentricCompute(isUseMatrixBarycentricComp);
 
     std::shared_ptr<Tasks::SpinnerTask> subdivisionTask {std::make_shared<Tasks::SpinnerTask>(std::format("Subdivision: 0/{}", numSubdivisions))};
     std::shared_ptr<Tasks::ProgressBarTask> voxelizingTask {std::make_shared<Tasks::ProgressBarTask>("Voxelizing", nullptr, 0, 30, 1)};
@@ -384,8 +384,8 @@ int main(int argc, char** argv) {
     subdivisionTask->addSubTask(octreeTask);
     taskList.addTask(subdivisionTask);
 
-    Palette nodePalette(isCreatePalette ? 255 : grid.mPalette.size()); 
-    Octree parentSVO(resolution, &nodePalette);
+    VMesh::OctreeNodePalette nodePalette(voxelizationOptions.isCreatePalette ? 255 : grid.mPalette.size()); 
+    VMesh::Octree parentSVO(resolution, &nodePalette);
 
     uint subdivision = 0;
     for (glm::uvec3 o(0); o.x < subdimensions; ++o.x) for (o.y = 0; o.y < subdimensions; ++o.y) for (o.z = 0; o.z < subdimensions; ++o.z, ++subdivision) {
@@ -405,7 +405,7 @@ int main(int argc, char** argv) {
       voxelizingTask->setCounter(&trisComplete);
       voxelizingTask->setTotal(model.getTriCount());
       voxelizingTask->begin();
-      if (!isTribox) grid.DDAvoxelizeModel(model, &trisComplete, !isBinary, isCreatePalette, addColourDistance2);
+      if (!isTribox) grid.DDAvoxelizeModel(model, &trisComplete, voxelizationOptions);
       else           grid.IntersectVoxelizeModel(model, &trisComplete);
       voxelizingTask->complete(true);
 
@@ -426,7 +426,7 @@ int main(int argc, char** argv) {
       octreeTask->setCounter(&completedCount);
       octreeTask->setTotal(total);
       octreeTask->begin();
-      Octree svo(grid, &nodePalette, &completedCount);
+      VMesh::Octree svo(grid, &nodePalette, &completedCount);
       parentSVO.attach(svo, origin);
       octreeTask->complete(true);
 
@@ -435,7 +435,7 @@ int main(int argc, char** argv) {
       subdivisionTask->complete(true);
     }
 
-    if (isCreatePalette) {
+    if (voxelizationOptions.isCreatePalette) {
       if (grid.mPalette.size() > 255) throw std::runtime_error("Max palette size is 255, try increasing colour-distance");
       // nodePalette.resize(grid.mPalette.size());
       grid.mPalette.writeToFile(paletteOut);
@@ -467,22 +467,19 @@ int main(int argc, char** argv) {
   VMesh::VoxelGrid voxelGrid(resolution);
 
   if (isVerbose) voxelGrid.setLogStream(&std::cout);
-  if (isTribox || isBinary) voxelGrid.mPalette.addColour({1,1,1});
-  if (!isCreatePalette) voxelGrid.mPalette.readFromFile(palettePath);
-  if (scaleMode == "stretch") voxelGrid.setScaleMode(VMesh::ScaleMode::stretch);
-  else if (scaleMode == "proportional") voxelGrid.setScaleMode(VMesh::ScaleMode::proportional);
-  voxelGrid.setUseMatrixBarycentricCompute(isUseMatrixBarycentricComp);
+  if (isTribox || voxelizationOptions.isBinary) voxelGrid.mPalette.addColour({1,1,1});
+  if (!voxelizationOptions.isCreatePalette) voxelGrid.mPalette.readFromFile(palettePath);
 
   // Voxelize
   std::atomic<uint64_t> trisComplete = 0;
   std::shared_ptr<Tasks::ProgressBarTask> voxelizingTask {std::make_shared<Tasks::ProgressBarTask>("Voxelizing", &trisComplete, model.getTriCount(), 30, 1)};
   taskList.addTask(voxelizingTask);
   voxelizingTask->begin();
-  if (!isTribox) voxelGrid.DDAvoxelizeModel(model, &trisComplete, !isBinary, isCreatePalette, addColourDistance2);
+  if (!isTribox) voxelGrid.DDAvoxelizeModel(model, &trisComplete, voxelizationOptions);
   else voxelGrid.IntersectVoxelizeModel(model, &trisComplete);
   voxelizingTask->complete(true);
 
-  if (isCreatePalette) voxelGrid.mPalette.writeToFile(paletteOut);
+  if (voxelizationOptions.isCreatePalette) voxelGrid.mPalette.writeToFile(paletteOut);
 
   if (outputFormat == "vmu") voxelGrid.writeToFile(out);
   else {
