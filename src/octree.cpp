@@ -13,7 +13,7 @@ void OctreeMetadata::loadFromFile(std::ifstream& fin) {
   fin.seekg(fPos);
 }
 
-void OctreeMetadata::print() noexcept {
+void OctreeMetadata::print() {
   std::println("File format: VMESH8 sparse voxel octree (vm8)");
   std::println("File version: {}.{}.{}", fileVersion[0], fileVersion[1], fileVersion[2]);
   std::println("Resolution: {}", resolution);
@@ -80,18 +80,6 @@ Octree::Octree(VMesh::VoxelGrid& pGrid, Palette* pPalette, std::atomic<uint64_t>
     mNodes.at(index >> 3)->children[index & 0b111] = n;
     *pCompletedCount += size * size * size << 3;
   }
-
-// Node* generateImpl(const glm::uvec3& pOrigin, uint pSize) {
-//   if (pGrid.isRegionAllSame(pOrigin, pSize))
-//     return &mPalette.at(pGrid.queryVoxelData(pOrigin));
-
-//   pSize >>= 1;
-//   Node* n = new Node;
-//   mNodes.emplace_back(n);
-//   for (uint i = 0; i < 8; ++i)
-//     n->children[i] = generateImpl(pOrigin + toChildPos(i) * pSize, pSize);
-//   return n;
-// }
 }
 
 void Octree::attach(Octree& pOctree, const glm::uvec3& pOrigin) {

@@ -11,7 +11,7 @@
 
 struct OctreeMetadata {
   void loadFromFile(std::ifstream& fin);
-  void print() noexcept;
+  void print();
   std::array<uint8_t, 3> fileVersion;
   uint32_t resolution;
   uint32_t paletteSize;
@@ -20,7 +20,7 @@ struct OctreeMetadata {
 
 struct Node {
   Node() = default;
-  Node(uint32_t i) : index(i) {};
+  Node(uint32_t i) noexcept : index(i) {};
   uint32_t index = 0;
   std::array<std::shared_ptr<Node>, 8> children;
 };

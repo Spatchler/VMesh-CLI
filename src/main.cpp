@@ -101,6 +101,8 @@ int main(int argc, char** argv) {
   float addColourDistance2;
   std::string in, out, outputFormat, palettePath, scaleMode, addColourDistanceStr;
 
+  const std::string completedText {std::format("{}✓{} Complete", Tasks::getStyle(fg::green), Tasks::getStyle(fg::reset))};
+
   // ##############
   // - Parse args -
   // ##############
@@ -299,7 +301,7 @@ int main(int argc, char** argv) {
     if (outputFormat == "vmu") {
       taskList.stop();
       voxelGrid.writeToFile(out);
-      std::println("{}✔{} Complete", Tasks::getStyle(fg::green), Tasks::getStyle(fg::reset));
+      std::println("{}", completedText);
       std::println("Resolution: {}", voxelGrid.getResolution());
       if (isConvertVox) std::println("Pallete -> \e[1;3;4;33m{}\e[0m", paletteOut);
       std::println("Voxel data -> \e[1;3;4;33m{}.{}\e[0m", out, outputFormat);
@@ -314,7 +316,7 @@ int main(int argc, char** argv) {
       compressionTask->complete(true);
       taskList.stop();
       voxelGrid.writeToFileCompressed(out, compressedData);
-      std::println("{}✔{} Complete", Tasks::getStyle(fg::green), Tasks::getStyle(fg::reset));
+      std::println("{}", completedText);
       std::println("Resolution: {}", voxelGrid.getResolution());
       if (isConvertVox) std::println("Pallete -> \e[1;3;4;33m{}\e[0m", paletteOut);
       std::println("Voxel data -> \e[1;3;4;33m{}.{}\e[0m", out, outputFormat);
@@ -342,7 +344,7 @@ int main(int argc, char** argv) {
 
     taskList.stop();
 
-    std::println("{}✔{} Complete", Tasks::getStyle(fg::green), Tasks::getStyle(fg::reset));
+    std::println("{}", completedText);
     std::println("Resolution: {}", voxelGrid.getResolution());
     if (isConvertVox) std::println("Pallete -> \e[1;3;4;33m{}\e[0m", paletteOut);
     std::println("Voxel data -> \e[1;3;4;33m{}.{}\e[0m", out, outputFormat);
@@ -375,18 +377,24 @@ int main(int argc, char** argv) {
     else if (scaleMode == "proportional") grid.setScaleMode(VMesh::ScaleMode::proportional);
     grid.setUseMatrixBarycentricCompute(isUseMatrixBarycentricComp);
 
+    std::shared_ptr<Tasks::SpinnerTask> subdivisionTask {std::make_shared<Tasks::SpinnerTask>(std::format("Subdivision: 0/{}", numSubdivisions))};
+    std::shared_ptr<Tasks::ProgressBarTask> voxelizingTask {std::make_shared<Tasks::ProgressBarTask>("Voxelizing", nullptr, 0, 30, 1)};
+    std::shared_ptr<Tasks::ProgressBarTask> octreeTask {std::make_shared<Tasks::ProgressBarTask>("Generating SVO", nullptr, 0, 30, 7)};
+    subdivisionTask->addSubTask(voxelizingTask);
+    subdivisionTask->addSubTask(octreeTask);
+    taskList.addTask(subdivisionTask);
+
     Palette nodePalette(isCreatePalette ? 255 : grid.mPalette.size()); 
     Octree parentSVO(resolution, &nodePalette);
 
     uint subdivision = 0;
     for (glm::uvec3 o(0); o.x < subdimensions; ++o.x) for (o.y = 0; o.y < subdimensions; ++o.y) for (o.z = 0; o.z < subdimensions; ++o.z, ++subdivision) {
       VMesh::Timer t;
-      std::shared_ptr<Tasks::SpinnerTask> subdivisionTask {std::make_shared<Tasks::SpinnerTask>(std::format("Subdivision: {}/{}", subdivision+1, numSubdivisions))};
-      std::shared_ptr<Tasks::ProgressBarTask> voxelizingTask {std::make_shared<Tasks::ProgressBarTask>("Voxelizing", nullptr, 0, 30, 1)};
-      std::shared_ptr<Tasks::ProgressBarTask> octreeTask {std::make_shared<Tasks::ProgressBarTask>("Generating SVO", nullptr, 0, 30, 7)};
-      taskList.addTask(subdivisionTask);
+      subdivisionTask->setName(std::format("Subdivision: {}/{}", subdivision+1, numSubdivisions));
+      subdivisionTask->reset();
+      voxelizingTask->reset();
+      octreeTask->reset();
       subdivisionTask->begin();
-      subdivisionTask->addSubTask(voxelizingTask);
 
       grid.clear();
       glm::uvec3 origin(o.x * subdivisionSize, o.y * subdivisionSize, o.z * subdivisionSize);
@@ -404,7 +412,6 @@ int main(int argc, char** argv) {
       temp = t.getTime();
       totalVoxelizationTime += temp;
 
-      subdivisionTask->addSubTask(octreeTask);
       if (!grid.getVoxelCount()) {
         octreeTask->begin();
         octreeTask->complete(true);
@@ -443,7 +450,7 @@ int main(int argc, char** argv) {
     parentSVO.write(out, indices);
 
     taskList.stop();
-    std::println("{}✔{} Complete", Tasks::getStyle(fg::green), Tasks::getStyle(fg::reset));
+    std::println("{}", completedText);
  
     // std::println("----------------------------------");
     std::println("Total voxelization time: {}", totalVoxelizationTime);
@@ -489,7 +496,7 @@ int main(int argc, char** argv) {
   }
 
   taskList.stop();
-  std::println("{}✔{} Complete", Tasks::getStyle(fg::green), Tasks::getStyle(fg::reset));
+  std::println("{}", completedText);
   std::println("Pallete -> \e[1;3;4;33m{}\e[0m", paletteOut);
   std::println("Voxel data -> \e[1;3;4;33m{}.{}\e[0m", out, outputFormat);
   model.release();

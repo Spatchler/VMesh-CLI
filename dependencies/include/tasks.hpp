@@ -13,6 +13,14 @@
 
 using namespace rang;
 
+/* TODO:
+ * migrate to new symbols:
+ * ○ for waiting tasks
+ * → for current tasks
+ * ✓ for completed tasks
+ * try ━─ for progress bars
+ */
+
 namespace Tasks {
   class Timer {
   public:
@@ -101,9 +109,10 @@ namespace Tasks {
 
     void tick(std::vector<bool> pIsLast) {
       if (mIsComplete) mText = mCompletedText;
-      else if (!mIsStarted) mText = mName;
+      else if (!mIsStarted) mText = "○ " + mName;
       else tickImpl();
       mAllText = mText;
+      // mAllText = "→" + mText;
       if (mSubTasks.size() == 0) return;
       for (int i = 0; i < mSubTasks.size(); ++i) {
         pIsLast.emplace_back(i == mSubTasks.size()-1);
@@ -133,6 +142,7 @@ namespace Tasks {
 
     constexpr bool isComplete() { return mIsComplete; }
 
+    void setName(const std::string& pName) { mName = pName; }
     void setName(std::string&& pName) { mName = std::move(pName); }
 
     constexpr std::string getName() { return mName; }
@@ -147,8 +157,13 @@ namespace Tasks {
       text += time;
       mCompletedText =
         pSuccess
-        ? std::format("{}✔{} {}", getStyle(fg::green), getStyle(fg::reset), text)
+        // ? std::format("{}✔{} {}", getStyle(fg::green), getStyle(fg::reset), text)
+        ? std::format("{}✓{} {}", getStyle(fg::green), getStyle(fg::reset), text)
         : std::format("{}✖{} {}", getStyle(fg::red), getStyle(fg::reset), text);
+    }
+
+    void reset() {
+      mIsComplete = false;
     }
   protected:
     virtual std::string getCompletedText(bool pSuccess) {
@@ -228,7 +243,8 @@ namespace Tasks {
     std::string getBar(int pIPercent, double pDPercent) {
       double diff = pDPercent - static_cast<double>(pIPercent);
       // std::array<char, 4> partial {'░','▒','▓','█'};
-      std::array<std::string, 4> partial {"░","▒","▓","█"};
+      // std::array<std::string, 4> partial {"░","▒","▓","█"};
+      std::array<std::string, 2> partial {"─", "━"};
       // std::array<std::string, 7> partial {"⣀","⣄","⣤","⣦","⣶","⣷","⣿"};
       // std::string partial {"░▒▓█"};
       std::string bar {""};
