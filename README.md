@@ -1,3 +1,5 @@
+# <mark>I no longer use this repository as it VMesh-CLI has been merged with VMesh</mark>
+
 # VMesh CLI
 
 A CLI tool to generate voxel data from a triangle mesh using my C++ library [VMesh](https://github.com/Spatchler/VMesh). The tool uses a custom file format for data and JASC-PAL for the palette. It can also do out of core generation for larger octrees.
