@@ -52,14 +52,15 @@ namespace Tasks {
     std::string mName;
   };
 
-  std::string getStyle(style pStyle) { return std::format("\033[{}m", static_cast<int>(pStyle)); }
-  std::string getStyle(fg pStyle)    { return std::format("\033[{}m", static_cast<int>(pStyle)); }
-  std::string getStyle(bg pStyle)    { return std::format("\033[{}m", static_cast<int>(pStyle)); }
-  std::string getStyle(fgB pStyle)   { return std::format("\033[{}m", static_cast<int>(pStyle)); }
-  std::string getStyle(bgB pStyle)   { return std::format("\033[{}m", static_cast<int>(pStyle)); }
+  inline std::string getStyle(style pStyle) { return std::format("\033[{}m", static_cast<int>(pStyle)); }
+  inline std::string getStyle(fg pStyle)    { return std::format("\033[{}m", static_cast<int>(pStyle)); }
+  inline std::string getStyle(bg pStyle)    { return std::format("\033[{}m", static_cast<int>(pStyle)); }
+  inline std::string getStyle(fgB pStyle)   { return std::format("\033[{}m", static_cast<int>(pStyle)); }
+  inline std::string getStyle(bgB pStyle)   { return std::format("\033[{}m", static_cast<int>(pStyle)); }
 
   class Task {
   public:
+    Task() = default;
     Task(std::string&& pName)
     :mName(std::move(pName)) {
     }
@@ -239,7 +240,7 @@ namespace Tasks {
     }
 
     std::string getBar(int pIPercent, double pDPercent) {
-      double diff = pDPercent - static_cast<double>(pIPercent);
+      double diff {pDPercent - static_cast<double>(pIPercent)};
       // std::array<char, 4> partial {'░','▒','▓','█'};
       // std::array<std::string, 4> partial {"░","▒","▓","█"};
       std::array<std::string, 2> partial {"─", "━"};
@@ -252,7 +253,7 @@ namespace Tasks {
         // bar += "━";
         // bar += "█";
         // bar += "￭";
-      if (pIPercent != mBarWidth) bar += partial.at(diff * partial.size());
+      if (pIPercent != mBarWidth) bar += partial.at(std::min((double)partial.size() - 1, std::ceil(diff * partial.size())));
       bar += getStyle(fg::reset);
       for (uint i = pIPercent; i < mBarWidth - 1; ++i)
         bar += partial.at(0);
