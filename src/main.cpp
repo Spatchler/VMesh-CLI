@@ -109,7 +109,7 @@ int main(int argc, char** argv) {
   po::options_description visibleOptions("Options", 100, 40);
   visibleOptions.add_options()
     ("help,h", "produce help message")
-    ("verbose,v", po::bool_switch(&isVerbose), "verbose output")
+    ("verbose,v", po::bool_switch(&isVerbose), "verbose output (at the moment this option does nothing)")
     ("format,f", po::value<std::string>(&outputFormat), "specify output format (vmu, vmc, vm8, vm64)")
     ("palette,p", po::value<std::string>(&palettePath), "specify path to an existing palette to use rather than create one")
     ("resolution,r", po::value<uint>(&resolution)->default_value(128), "set voxel grid resolution")
@@ -118,7 +118,7 @@ int main(int argc, char** argv) {
     ("scale-mode", po::value<std::string>(&scaleMode)->default_value("proportional"), "scaling mode (proportional, stretch, none)")
     ("colour-distance", po::value<std::string>(&addColourDistanceStr)->default_value("0.1"), "set the minimum euclidean distance between two normalized rgb colours that is required for a new colour to be added to the palette")
     ("metadata,m", po::bool_switch(&isPrintMetadata), "print file metadata")
-    ("tribox", po::bool_switch(&isTribox), "use triangle box intersections instead of DDA voxelization, only supports binary data and slower")
+    ("tribox", po::bool_switch(&isTribox), "use triangle box intersections instead of DDA voxelization, only supports binary data and slower, (at the moment this option does nothing)")
     ("matrixBarycentric", po::bool_switch(&voxelizationOptions.isMatrixBarycentric), "use inverse matrix method for barycentric coordinate calculation instead of the default which uses Cramer's rule")
   ;
 
@@ -299,7 +299,7 @@ int main(int argc, char** argv) {
     else if (isConvertU) voxelGrid.loadFromFile(in);
     else voxelGrid.loadFromFileCompressed(in);
 
-    if (isConvertVox) voxelGrid.mPalette.writeToFile(paletteOut);
+    if (isConvertVox) voxelGrid.mPalette->writeToFile(paletteOut);
 
     if (outputFormat == "vmu") {
       taskList.stop();
@@ -333,7 +333,7 @@ int main(int argc, char** argv) {
     std::shared_ptr<Tasks::ProgressBarTask> octreeTask {std::make_shared<Tasks::ProgressBarTask>("Generating SVO", &completedCount, total, 30, 7)};
     taskList.addTask(octreeTask);
     octreeTask->begin();
-    VMesh::OctreeNodePalette nodePalette(voxelGrid.mPalette.size());
+    VMesh::OctreeNodePalette nodePalette(voxelGrid.mPalette->size());
     VMesh::Octree svo(voxelGrid, &nodePalette, &completedCount);
     octreeTask->complete(true);
 
@@ -365,98 +365,104 @@ int main(int argc, char** argv) {
 
   // Generate
   if (outputFormat == "vm8") {
-    uint subdivisionSize = resolution >> subdivisionlevel;
-    uint numSubdivisions = resolution / subdivisionSize;
-    numSubdivisions = numSubdivisions * numSubdivisions * numSubdivisions;
-    uint subdimensions = 1 << subdivisionlevel;
-    
-    std::chrono::duration<double> totalVoxelizationTime, totalOctreeGenerationTime, temp;
+    // uint subdivisionSize = resolution >> subdivisionlevel;
+    // uint numSubdivisions = resolution / subdivisionSize;
+    // numSubdivisions = numSubdivisions * numSubdivisions * numSubdivisions;
+    // uint subdimensions = 1 << subdivisionlevel;
+    //
+    // std::chrono::duration<double> totalVoxelizationTime, totalOctreeGenerationTime, temp;
+    //
+    // VMesh::VoxelGrid grid(subdivisionSize);
+    // if (isTribox || voxelizationOptions.isBinary) grid.mPalette.addColour({1,1,1});
+    // if (!voxelizationOptions.isCreatePalette) grid.mPalette.readFromFile(palettePath);
+    // if (isVerbose) grid.setLogStream(&std::cout);
+    //
+    // std::shared_ptr<Tasks::SpinnerTask> subdivisionTask {std::make_shared<Tasks::SpinnerTask>(std::format("Subdivision: 0/{}", numSubdivisions))};
+    // std::shared_ptr<Tasks::ProgressBarTask> voxelizingTask {std::make_shared<Tasks::ProgressBarTask>("Voxelizing", nullptr, 0, 30, 1)};
+    // std::shared_ptr<Tasks::ProgressBarTask> octreeTask {std::make_shared<Tasks::ProgressBarTask>("Generating SVO", nullptr, 0, 30, 7)};
+    // subdivisionTask->addSubTask(voxelizingTask);
+    // subdivisionTask->addSubTask(octreeTask);
+    // taskList.addTask(subdivisionTask);
+    //
+    // VMesh::OctreeNodePalette nodePalette(voxelizationOptions.isCreatePalette ? 255 : grid.mPalette.size()); 
+    // VMesh::Octree parentSVO(resolution, &nodePalette);
+    //
+    // uint subdivision = 0;
+    // for (glm::uvec3 o(0); o.x < subdimensions; ++o.x) for (o.y = 0; o.y < subdimensions; ++o.y) for (o.z = 0; o.z < subdimensions; ++o.z, ++subdivision) {
+    //   VMesh::Timer t;
+    //   subdivisionTask->setName(std::format("Subdivision: {}/{}", subdivision+1, numSubdivisions));
+    //   subdivisionTask->reset();
+    //   voxelizingTask->reset();
+    //   octreeTask->reset();
+    //   subdivisionTask->begin();
+    //
+    //   grid.clear();
+    //   glm::uvec3 origin(o.x * subdivisionSize, o.y * subdivisionSize, o.z * subdivisionSize);
+    //   grid.setOrigin(origin);
+    //
+    //   std::atomic<uint64_t> trisComplete = 0;
+    //
+    //   voxelizingTask->setCounter(&trisComplete);
+    //   voxelizingTask->setTotal(model.getTriCount());
+    //   voxelizingTask->begin();
+    //   if (!isTribox) grid.DDAvoxelizeModel(model, &trisComplete, voxelizationOptions);
+    //   else           grid.IntersectVoxelizeModel(model, &trisComplete);
+    //   voxelizingTask->complete(true);
+    //
+    //   temp = t.getTime();
+    //   totalVoxelizationTime += temp;
+    //
+    //   if (!grid.getVoxelCount()) {
+    //     octreeTask->begin();
+    //     octreeTask->complete(true);
+    //     subdivisionTask->complete(true);
+    //     continue;
+    //   }
+    //
+    //   grid.setOrigin();
+    //
+    //   std::atomic<uint64_t> completedCount = 0;
+    //   uint64_t total = grid.getMaxDepth() * grid.getVolume();
+    //   octreeTask->setCounter(&completedCount);
+    //   octreeTask->setTotal(total);
+    //   octreeTask->begin();
+    //   VMesh::Octree svo(grid, &nodePalette, &completedCount);
+    //   parentSVO.attach(svo, origin);
+    //   octreeTask->complete(true);
+    //
+    //   totalOctreeGenerationTime += t.getTime() - temp;
+    //
+    //   subdivisionTask->complete(true);
+    // }
 
-    VMesh::VoxelGrid grid(subdivisionSize);
-    if (isTribox || voxelizationOptions.isBinary) grid.mPalette.addColour({1,1,1});
-    if (!voxelizationOptions.isCreatePalette) grid.mPalette.readFromFile(palettePath);
-    if (isVerbose) grid.setLogStream(&std::cout);
+    std::shared_ptr<VMesh::Palette> palette {std::make_shared<VMesh::Palette>()};
+    if (!voxelizationOptions.isCreatePalette) palette->readFromFile(palettePath);
+    else if (voxelizationOptions.isBinary) palette->addColour({1,1,1});
 
-    std::shared_ptr<Tasks::SpinnerTask> subdivisionTask {std::make_shared<Tasks::SpinnerTask>(std::format("Subdivision: 0/{}", numSubdivisions))};
-    std::shared_ptr<Tasks::ProgressBarTask> voxelizingTask {std::make_shared<Tasks::ProgressBarTask>("Voxelizing", nullptr, 0, 30, 1)};
-    std::shared_ptr<Tasks::ProgressBarTask> octreeTask {std::make_shared<Tasks::ProgressBarTask>("Generating SVO", nullptr, 0, 30, 7)};
-    subdivisionTask->addSubTask(voxelizingTask);
-    subdivisionTask->addSubTask(octreeTask);
-    taskList.addTask(subdivisionTask);
-
-    VMesh::OctreeNodePalette nodePalette(voxelizationOptions.isCreatePalette ? 255 : grid.mPalette.size()); 
-    VMesh::Octree parentSVO(resolution, &nodePalette);
-
-    uint subdivision = 0;
-    for (glm::uvec3 o(0); o.x < subdimensions; ++o.x) for (o.y = 0; o.y < subdimensions; ++o.y) for (o.z = 0; o.z < subdimensions; ++o.z, ++subdivision) {
-      VMesh::Timer t;
-      subdivisionTask->setName(std::format("Subdivision: {}/{}", subdivision+1, numSubdivisions));
-      subdivisionTask->reset();
-      voxelizingTask->reset();
-      octreeTask->reset();
-      subdivisionTask->begin();
-
-      grid.clear();
-      glm::uvec3 origin(o.x * subdivisionSize, o.y * subdivisionSize, o.z * subdivisionSize);
-      grid.setOrigin(origin);
-
-      std::atomic<uint64_t> trisComplete = 0;
-
-      voxelizingTask->setCounter(&trisComplete);
-      voxelizingTask->setTotal(model.getTriCount());
-      voxelizingTask->begin();
-      if (!isTribox) grid.DDAvoxelizeModel(model, &trisComplete, voxelizationOptions);
-      else           grid.IntersectVoxelizeModel(model, &trisComplete);
-      voxelizingTask->complete(true);
-
-      temp = t.getTime();
-      totalVoxelizationTime += temp;
-
-      if (!grid.getVoxelCount()) {
-        octreeTask->begin();
-        octreeTask->complete(true);
-        subdivisionTask->complete(true);
-        continue;
-      }
-
-      grid.setOrigin();
-
-      std::atomic<uint64_t> completedCount = 0;
-      uint64_t total = grid.getMaxDepth() * grid.getVolume();
-      octreeTask->setCounter(&completedCount);
-      octreeTask->setTotal(total);
-      octreeTask->begin();
-      VMesh::Octree svo(grid, &nodePalette, &completedCount);
-      parentSVO.attach(svo, origin);
-      octreeTask->complete(true);
-
-      totalOctreeGenerationTime += t.getTime() - temp;
-
-      subdivisionTask->complete(true);
-    }
+    std::shared_ptr<Tasks::Task> octreeTask {std::make_shared<Tasks::Task>("Generating octree")};
+    taskList.addTask(octreeTask);
+    VMesh::Octree octree{model, resolution, subdivisionlevel, voxelizationOptions, palette, octreeTask};
+    octreeTask->complete(true);
 
     if (voxelizationOptions.isCreatePalette) {
-      if (grid.mPalette.size() > 255) throw std::runtime_error("Max palette size is 255, try increasing colour-distance");
-      // nodePalette.resize(grid.mPalette.size());
-      grid.mPalette.writeToFile(paletteOut);
+      if (palette->size() > 255) throw std::runtime_error("Max palette size is 255, try increasing colour-distance");
+      palette->writeToFile(paletteOut);
     }
 
     std::vector<std::array<uint32_t, 8>> indices;
     std::shared_ptr<Tasks::SpinnerTask> generateIndicesTask {std::make_shared<Tasks::SpinnerTask>("Generating indices")};
     taskList.addTask(generateIndicesTask);
     generateIndicesTask->begin();
-    indices = parentSVO.generateIndices();
+    indices = octree.generateIndices();
     generateIndicesTask->complete(true);
-    parentSVO.write(out, indices);
+    octree.write(out, indices);
 
     taskList.stop();
     std::println("{}", completedText);
  
-    // std::println("----------------------------------");
-    std::println("Total voxelization time: {}", totalVoxelizationTime);
-    std::println("Total octree generation time: {}", totalOctreeGenerationTime);
-    // std::println("----------------------------------");
-    std::println("Palette size: {}", grid.mPalette.size());
+    // std::println("Total voxelization time: {}", totalVoxelizationTime);
+    // std::println("Total octree generation time: {}", totalOctreeGenerationTime);
+    std::println("Palette size: {}", palette->size());
     std::println("Palette -> \e[1;3;4;33m{}\e[0m", paletteOut);
     std::println("Octree -> \e[1;3;4;33m{}.vm8\e[0m", out);
     model.release();
@@ -467,8 +473,8 @@ int main(int argc, char** argv) {
   VMesh::VoxelGrid voxelGrid(resolution);
 
   if (isVerbose) voxelGrid.setLogStream(&std::cout);
-  if (isTribox || voxelizationOptions.isBinary) voxelGrid.mPalette.addColour({1,1,1});
-  if (!voxelizationOptions.isCreatePalette) voxelGrid.mPalette.readFromFile(palettePath);
+  if (isTribox || voxelizationOptions.isBinary) voxelGrid.mPalette->addColour({1,1,1});
+  if (!voxelizationOptions.isCreatePalette) voxelGrid.mPalette->readFromFile(palettePath);
 
   // Voxelize
   std::atomic<uint64_t> trisComplete = 0;
@@ -479,7 +485,7 @@ int main(int argc, char** argv) {
   else voxelGrid.IntersectVoxelizeModel(model, &trisComplete);
   voxelizingTask->complete(true);
 
-  if (voxelizationOptions.isCreatePalette) voxelGrid.mPalette.writeToFile(paletteOut);
+  if (voxelizationOptions.isCreatePalette) voxelGrid.mPalette->writeToFile(paletteOut);
 
   if (outputFormat == "vmu") voxelGrid.writeToFile(out);
   else {
